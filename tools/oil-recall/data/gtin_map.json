@@ -1,0 +1,13 @@
+{
+  "updated_at": "2026-07-09",
+  "coverage_note": "人工建置條碼資料庫。官方下架清單不含條碼,且無任何公開/官方來源提供這些台灣品牌商品條碼(GS1 Taiwan 需登入;政府開放資料無 GTIN 資料集;OFP/upcitemdb 未收錄這些品牌),故由實際商品掃描收集。新增條目需通過 EAN 檢查碼驗證,且 vendor 需為 recalls.json 業者名稱之子字串,由 validate_gtin_map.py 把關。",
+  "schema": {
+    "gtin": "EAN-13/8 或 UPC-A 字串(數字)",
+    "vendor": "品牌短名,需為 recalls.json 業者名稱的子字串(如「泰山」可匹配「泰山公司北配倉(調撥用)」)",
+    "name": "可選,品名;填寫時可做品項級比對,留空則僅做業者級提示",
+    "verified": "是否已對照實際商品確認(true/false)",
+    "verified_at": "確認日期 YYYY-MM-DD",
+    "source": "來源(如 manual、實品掃描)"
+  },
+  "entries": []
+}

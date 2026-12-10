@@ -1,0 +1,71 @@
+name: oil-recall ETL
+
+# Daily fetch of the Taiwan FDA 中聯油脂 preventive-recall product list.
+# The FDA 專區 updates around 14:00 local (06:00 UTC); run a few minutes after.
+on:
+  schedule:
+    - cron: '7 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oil-recall-etl
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      source_sha: ${{ steps.commit.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+
+      - name: Run ETL
+        id: etl
+        continue-on-error: true
+        run: uv run scripts/oil-recall-etl/extract.py
+
+      - name: Commit updated data
+        id: commit
+        if: steps.etl.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/oil-recall/data/recalls.json tools/oil-recall/data/meta.json
+          if git diff --staged --quiet; then
+            echo "No changes since last run."
+          else
+            COUNT=$(python3 -c "import json;print(json.load(open('tools/oil-recall/data/recalls.json'))['product_count'])")
+            git commit -m "data(oil-recall): ${COUNT} products ($(date -u +%Y-%m-%d))"
+            git push
+          fi
+          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Alarm on row-count drop
+        if: steps.etl.outcome == 'failure'
+        run: |
+          echo "::error::ETL reported a row-count drop (>20%). The FDA PDF format likely changed and extraction may be broken. Inspect https://www.fda.gov.tw/tc/site.aspx?sid=13707 manually." >&2
+          exit 1
+
+  deploy:
+    needs: extract
+    if: needs.extract.outputs.source_sha != ''
+    uses: ./.github/workflows/deploy.yml
+    with:
+      source_sha: ${{ needs.extract.outputs.source_sha }}
+    secrets: inherit
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

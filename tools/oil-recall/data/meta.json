@@ -1,0 +1,20 @@
+{
+  "source_url": "https://www.fda.gov.tw/tc/site.aspx?sid=13707",
+  "sources": [
+    {
+      "tier": "processed",
+      "url": "https://www.fda.gov.tw/tc/includes/GetFile.ashx?id=f639191267029129916&type=3&iid=13719",
+      "count": 401
+    },
+    {
+      "tier": "raw_oil",
+      "url": "https://www.fda.gov.tw/tc/includes/GetFile.ashx?id=f639191201998201304&type=2&cid=51277",
+      "count": 489
+    }
+  ],
+  "extracted_at": "2026-07-08T17:41:29+00:00",
+  "product_count": 890,
+  "raw_oil_count": 489,
+  "processed_count": 401,
+  "vendor_count": 360
+}

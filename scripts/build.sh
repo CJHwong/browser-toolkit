@@ -9,6 +9,15 @@ if [ ! -f "package.json" ] || [ ! -f "index.html" ]; then
     exit 1
 fi
 
+# Validate the hand-curated GTIN map before building. A wrong barcode on a
+# food-safety tool is worse than a missing one, so fail the build here rather
+# than ship a bad entry. stdlib-only script.
+echo "🔎 Validating GTIN map..."
+if ! python3 scripts/oil-recall-etl/validate_gtin_map.py; then
+    echo "❌ GTIN map validation failed. Fix tools/oil-recall/data/gtin_map.json."
+    exit 1
+fi
+
 # Generate unique deployment hash
 HASH=$(date +%s | shasum -a 256 | cut -c1-8)
 BUILD_TIME=$(date -Iseconds)
