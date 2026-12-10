@@ -40,6 +40,13 @@ let sessionId = null;
 let userId = null;
 let sessionRef = null;
 let database = null;
+let creatorId = null;
+let members = null;
+let currentRound = null;
+let votes = {};
+let watchedVotes = null;
+let roomListening = false;
+const roomsPath = 'scrum-poker-rooms';
 const pokerCards = ['0.5', '1', '2', '3', '5', '8', '13', '21', '?', '☕'];
 
 // Feature State
@@ -77,14 +84,11 @@ function handleDatabaseError(error) {
   );
 }
 
-/**
- * Generates QR code URL for the given session URL.
- * @param {string} url - The session URL to encode.
- * @returns {string} The QR code image URL.
- */
 function generateQRCode(url) {
-  const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(url)}`;
-  return qrApiUrl;
+  const code = window.qrcode(0, 'M');
+  code.addData(url, 'Byte');
+  code.make();
+  return code.createDataURL(5, 20);
 }
 
 /**
@@ -96,7 +100,7 @@ function generateBookmarklet(sessionUrl) {
   // Read the bookmarklet template and inject the session URL
   const bookmarkletTemplate = `
 (function () {
-  const SCRUM_POKER_SESSION_URL = '${sessionUrl}';
+  const SCRUM_POKER_SESSION_URL = ${JSON.stringify(sessionUrl)};
   const PANEL_ID = 'scrum-poker-panel-container';
   const PANEL_WIDTH_KEY = 'scrumPokerPanel_width';
   const PANEL_COLLAPSED_KEY = 'scrumPokerPanel_collapsed';
@@ -241,109 +245,115 @@ function generateBookmarklet(sessionUrl) {
 /**
  * Initializes the application, handling session creation or joining.
  */
-function init() {
+async function init(uid) {
+  userId = uid;
   const urlParams = new URLSearchParams(window.location.search);
   sessionId = urlParams.get('session');
 
-  // Check if user ID is already in localStorage
-  userId = localStorage.getItem('scrum_poker_global_userid');
-  if (!userId) {
-    userId = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    localStorage.setItem('scrum_poker_global_userid', userId);
-  }
-
-  // Pre-fill name if available in localStorage
   const savedName = localStorage.getItem('scrum_poker_username');
-  if (savedName) {
-    nameInput.value = savedName;
-  }
+  if (savedName) nameInput.value = savedName;
+  generatePokerCards();
 
-  if (sessionId) {
-    // Join existing session
-    sessionRef = database.ref(`scrum-poker-sessions/${sessionId}`);
-    updateSessionUrl();
-    listenForSessionChanges();
-
-    // Auto-join if user has a saved name
-    if (savedName) {
-      // Check if user is already in the session before auto-joining
-      sessionRef
-        .once('value')
-        .then(snapshot => {
-          const sessionData = snapshot.val();
-          if (sessionData && !sessionData.users?.[userId]) {
-            // User is not in session yet, auto-join
-            joinSession();
-          }
-          // Hide loading after checking session
-          hideLoadingOverlay();
-        })
-        .catch(error => {
-          console.error('Error checking session:', error);
-          hideLoadingOverlay();
-        });
-    } else {
-      // No saved name, show join screen immediately
-      hideLoadingOverlay();
-    }
-  } else {
-    // No session, user must create one.
+  if (!sessionId) {
     document.getElementById('session-info').classList.add('hidden');
     joinBtn.disabled = true;
     hideLoadingOverlay();
+    return;
+  }
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(sessionId)) {
+    alert('This room link is out of date. Ask for a new room link.');
+    window.location.href = window.location.pathname;
+    return;
   }
 
-  generatePokerCards();
+  sessionRef = database.ref(roomsPath).child(sessionId);
+  updateSessionUrl();
+  try {
+    const membership = await sessionRef.child('users').child(userId).once('value');
+    if (membership.exists()) {
+      listenForSessionChanges();
+    } else if (savedName) {
+      await joinSession();
+    }
+  } catch (error) {
+    handleDatabaseError(error);
+  } finally {
+    hideLoadingOverlay();
+  }
 }
 
-/**
- * Updates the session URL link and copy functionality.
- */
+function roomUrl() {
+  const url = new URL(window.location.pathname, window.location.origin);
+  url.searchParams.set('session', sessionId);
+  return url.href;
+}
+
 function updateSessionUrl() {
-  const url = window.location.href;
+  const url = roomUrl();
   sessionUrlLink.href = url;
   sessionUrlLink.textContent = sessionId;
-
-  // Generate and set QR codes
-  const qrUrl = generateQRCode(url);
-  qrCode.src = qrUrl;
-  qrCodeLarge.src = qrUrl;
-
-  // Generate and set bookmarklet
+  try {
+    const qrUrl = generateQRCode(url);
+    qrCode.src = qrUrl;
+    qrCodeLarge.src = qrUrl;
+  } catch (error) {
+    qrCode.hidden = true;
+    console.error('Could not generate the room QR code:', error);
+  }
   const bookmarkletHref = generateBookmarklet(url);
   bookmarkletLink.href = bookmarkletHref;
   bookmarkletCode.value = bookmarkletHref;
-} /**
- * Listens for any changes in the session data and re-renders the UI.
- */
-function listenForSessionChanges() {
-  if (!sessionRef) return;
+}
 
-  sessionRef.on(
-    'value',
-    snapshot => {
-      const sessionData = snapshot.val();
-      if (sessionData) {
-        render(sessionData);
-      } else {
-        // Session was likely reset or doesn't exist
-        const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.get('session')) {
-          alert(
-            'Session not found or has been deleted. You will be redirected to the homepage.'
-          );
-          window.location.href = window.location.pathname;
-        }
-      }
-    },
-    error => {
-      handleDatabaseError(error);
-      alert(
-        'Could not connect to the session. You will be redirected to the homepage.'
-      );
-      window.location.href = window.location.pathname;
-    }
-  );
+function renderRoom() {
+  if (!currentRound || !creatorId || !members?.[userId]) return;
+  const users = {};
+  for (const [id, user] of Object.entries(members)) {
+    users[id] = {
+      name: user.name,
+      hasVoted: user.votedRound === currentRound.id,
+      vote: votes[id] ?? null,
+    };
+  }
+  render({ creatorId, users, isRevealed: currentRound.revealed });
+}
+
+function lostRoomAccess(error) {
+  if (!roomListening) return;
+  roomListening = false;
+  window.location.href = window.location.pathname;
+  handleDatabaseError(error);
+}
+
+function listenForSessionChanges() {
+  if (roomListening) return;
+  roomListening = true;
+  sessionRef.child('creatorId').on('value', snapshot => {
+    creatorId = snapshot.val();
+    renderRoom();
+  }, lostRoomAccess);
+  sessionRef.child('users').on('value', snapshot => {
+    members = snapshot.val();
+    renderRoom();
+  }, lostRoomAccess);
+  sessionRef.child('round').on('value', snapshot => {
+    const round = snapshot.val();
+    if (!round) return;
+    if (currentRound?.id !== round.id) resetFeatureState();
+
+    currentRound = round;
+    votes = {};
+    watchedVotes?.off('value');
+    const roundVotes = sessionRef.child('votes').child(round.id);
+    watchedVotes = round.revealed ? roundVotes : roundVotes.child(userId);
+    watchedVotes.on('value', result => {
+      if (currentRound !== round) return;
+      votes = round.revealed ? result.val() || {} : { [userId]: result.val() };
+      renderRoom();
+    }, error => {
+      if (currentRound === round) handleDatabaseError(error);
+    });
+  }, lostRoomAccess);
 }
 
 /**
@@ -548,6 +558,16 @@ function resetFeatureState() {
   hideNotification();
 }
 
+function addParticipantAction(parent, className, heading, label, action) {
+  const button = document.createElement('button');
+  button.className = className;
+  button.title = heading;
+  button.setAttribute('aria-label', heading);
+  button.textContent = label;
+  button.addEventListener('click', action);
+  parent.append(button);
+}
+
 /**
  * Renders the entire UI based on the current session state.
  * @param {object} sessionData - The data for the current session from Firebase.
@@ -570,33 +590,26 @@ function render(sessionData) {
     const user = users[id];
     const li = document.createElement('li');
 
-    let voteDisplay = '';
+    const info = document.createElement('div');
+    info.className = 'participant-info';
+    const name = document.createElement('span');
+    name.textContent = user.name;
+    const vote = document.createElement('span');
+    vote.className = 'vote-status';
     if (sessionData.isRevealed) {
-      voteDisplay = `<span class="vote-status">${
-        user.vote != null ? user.vote : '-'
-      }</span>`;
+      vote.textContent = user.vote ?? '-';
     } else {
-      const status = user.hasVoted ? 'Voted' : 'Waiting...';
-      const statusClass = user.hasVoted ? 'voted' : 'waiting';
-      voteDisplay = `<span class="vote-status ${statusClass}">${status}</span>`;
+      vote.textContent = user.hasVoted ? 'Voted' : 'Waiting...';
+      vote.classList.add(user.hasVoted ? 'voted' : 'waiting');
     }
+    info.append(name, vote);
+    li.append(info);
 
-    // Create action buttons
-    let actionButtons = '';
-
-    // Rename button for current user
     if (id === userId) {
-      actionButtons += `<button class="rename-btn" onclick="renameUser()" title="Rename">✎</button>`;
+      addParticipantAction(li, 'rename-btn', 'Rename', '✎', renameUser);
+    } else if (userId === sessionData.creatorId) {
+      addParticipantAction(li, 'kick-btn', 'Remove user', '×', () => kickUser(id));
     }
-
-    // Kick button for other users
-    if (id !== userId) {
-      actionButtons += `<button class="kick-btn" onclick="kickUser('${id}')" title="Remove user">×</button>`;
-    }
-
-    // XSS Fix: Use textContent for user-provided names
-    li.innerHTML = `<div class="participant-info"><span></span> ${voteDisplay}</div>${actionButtons}`;
-    li.querySelector('span').textContent = user.name;
     participantsList.appendChild(li);
   }
 
@@ -818,132 +831,76 @@ function generatePokerCards() {
 /**
  * Handles a user joining the session.
  */
-function joinSession() {
+async function joinSession() {
   const name = nameInput.value.trim();
-  if (!name) {
-    alert('Please enter your name.');
+  if (!name || name.length > 49) {
+    alert('Enter a name between 1 and 49 characters.');
     return;
   }
 
-  // Save name to localStorage
-  localStorage.setItem('scrum_poker_username', name);
-
-  const userRef = sessionRef.child('users').child(userId);
-  userRef
-    .set({
-      name: name,
-      vote: null,
-      hasVoted: false,
-    })
-    .catch(handleDatabaseError);
+  try {
+    await sessionRef.child('users').child(userId).update({ name });
+    localStorage.setItem('scrum_poker_username', name);
+    listenForSessionChanges();
+  } catch (error) {
+    handleDatabaseError(error);
+  }
 }
 
-/**
- * Casts a vote for the current user.
- * @param {string} vote - The value of the card clicked.
- */
 function castVote(vote) {
-  sessionRef.once('value', snapshot => {
-    const sessionData = snapshot.val();
-    // Improvement: Prevent voting if the session is already revealed
-    if (sessionData && sessionData.isRevealed) {
-      console.log('Voting is closed for this round.');
-      return;
-    }
-
-    sessionRef
-      .child('users')
-      .child(userId)
-      .update({
-        vote: vote,
-        hasVoted: true,
-      })
-      .catch(handleDatabaseError);
-
-    // Highlight selected card
-    document
-      .querySelectorAll('.card')
-      .forEach(c => c.classList.remove('selected'));
-    document
-      .querySelector(`.card[data-value="${vote}"]`)
-      .classList.add('selected');
-  });
+  const round = currentRound;
+  if (!round || round.revealed) return;
+  sessionRef.update({
+    [`votes/${round.id}/${userId}`]: vote,
+    [`users/${userId}/votedRound`]: round.id,
+  }).catch(handleDatabaseError);
 }
 
-/**
- * Reveals all votes.
- */
 function revealVotes() {
-  sessionRef.update({ isRevealed: true }).catch(handleDatabaseError);
-}
-
-/**
- * Resets the round for a new vote.
- */
-function newRound() {
-  sessionRef.once('value', snapshot => {
-    const sessionData = snapshot.val();
-    if (!sessionData) return; // Session doesn't exist, do nothing.
-
-    resetFeatureState();
-
-    const updates = {
-      isRevealed: false,
-    };
-
-    if (sessionData.users) {
-      Object.keys(sessionData.users).forEach(id => {
-        updates[`users/${id}/vote`] = null;
-        updates[`users/${id}/hasVoted`] = false;
-      });
+  const round = currentRound;
+  if (!round || round.revealed) return;
+  sessionRef.child('round').transaction(value => {
+    if (value?.id === round.id && !value.revealed) {
+      return { id: round.id, revealed: true };
     }
-
-    sessionRef.update(updates).catch(handleDatabaseError);
-
-    // Clear card selection visual state
-    document
-      .querySelectorAll('.card')
-      .forEach(c => c.classList.remove('selected'));
-  });
+  }, undefined, false).catch(handleDatabaseError);
 }
 
-/**
- * Kicks a user from the session (available to all users).
- * @param {string} userIdToKick - The ID of the user to remove.
- */
-window.kickUser = function kickUser(userIdToKick) {
-  if (confirm('Are you sure you want to remove this user from the session?')) {
-    sessionRef
-      .child('users')
-      .child(userIdToKick)
-      .remove()
-      .catch(handleDatabaseError);
+async function newRound() {
+  const round = currentRound;
+  if (!round) return;
+  const id = sessionRef.child('votes').push().key;
+  try {
+    const result = await sessionRef.child('round').transaction(value => {
+      if (value?.id === round.id) return { id, revealed: false };
+    }, undefined, false);
+    if (result.committed) await sessionRef.child('votes').child(round.id).remove();
+  } catch (error) {
+    handleDatabaseError(error);
   }
-};
+}
 
-/**
- * Allows the current user to rename themselves.
- */
-window.renameUser = function renameUser() {
+function kickUser(id) {
+  if (!currentRound || !confirm('Remove this user from the room?')) return;
+  sessionRef.update({
+    [`blocked/${id}`]: true,
+    [`users/${id}`]: null,
+    [`votes/${currentRound.id}/${id}`]: null,
+  }).catch(handleDatabaseError);
+}
+
+function renameUser() {
   const currentName = localStorage.getItem('scrum_poker_username') || '';
-
-  const newName = prompt('Enter your new name:', currentName);
-
-  if (newName && newName.trim() && newName.trim() !== currentName) {
-    const trimmedName = newName.trim();
-    // Update localStorage
-    localStorage.setItem('scrum_poker_username', trimmedName);
-
-    // Update in database
-    sessionRef
-      .child('users')
-      .child(userId)
-      .update({
-        name: trimmedName,
-      })
-      .catch(handleDatabaseError);
+  const name = prompt('Enter your new name:', currentName)?.trim();
+  if (!name || name === currentName) return;
+  if (name.length > 49) {
+    alert('Use 49 characters or fewer.');
+    return;
   }
-};
+  sessionRef.child('users').child(userId).update({ name }).then(() => {
+    localStorage.setItem('scrum_poker_username', name);
+  }).catch(handleDatabaseError);
+}
 
 // --- Event Listeners ---
 joinBtn.addEventListener('click', joinSession);
@@ -985,40 +942,28 @@ if (suggestionHelpModal) {
 
 createSessionBtn.addEventListener('click', () => {
   const name = nameInput.value.trim();
-  if (!name) {
-    alert('Please enter your name before creating a session.');
+  if (!userId || !name || name.length > 49) {
+    alert('Enter a name between 1 and 49 characters.');
     return;
   }
-  localStorage.setItem('scrum_poker_username', name);
-
-  const newSessionId = database.ref('scrum-poker-sessions').push().key;
-  const newSessionRef = database.ref(`scrum-poker-sessions/${newSessionId}`);
-
-  const initialSessionData = {
-    users: {
-      [userId]: {
-        name: name,
-        vote: null,
-        hasVoted: false,
-      },
-    },
-    isRevealed: false,
+  const id = window.crypto.randomUUID();
+  const room = database.ref(roomsPath).child(id);
+  room.set({
+    users: { [userId]: { name } },
+    round: { id: room.child('votes').push().key, revealed: false },
     creatorId: userId,
-  };
-
-  newSessionRef
-    .set(initialSessionData)
-    .then(() => {
-      window.location.href =
-        window.location.pathname + '?session=' + newSessionId;
-    })
-    .catch(handleDatabaseError);
+  }).then(() => {
+    localStorage.setItem('scrum_poker_username', name);
+    const url = new URL(window.location.pathname, window.location.origin);
+    url.searchParams.set('session', id);
+    window.location.href = url.href;
+  }).catch(handleDatabaseError);
 });
 
 copyContainer.addEventListener('click', e => {
   e.preventDefault();
   navigator.clipboard
-    .writeText(window.location.href)
+    .writeText(roomUrl())
     .then(() => {
       copyFeedback.textContent = 'Copied!';
       setTimeout(() => {
@@ -1105,18 +1050,17 @@ fetch('firebase-config.json')
     database = firebase.database();
 
     // --- Authenticate and Start App ---
-    firebase
-      .auth()
-      .signInAnonymously()
-      .then(() => {
-        console.log('User signed in anonymously.');
-        init();
-      })
-      .catch(error => {
-        console.error('Anonymous sign-in failed:', error);
-        hideLoadingOverlay();
-        alert('Could not connect to the session. Please refresh the page.');
-      });
+    const auth = firebase.auth();
+    const restoredUser = new Promise((resolve, reject) => {
+      const unsubscribe = auth.onAuthStateChanged(user => {
+        unsubscribe();
+        resolve(user);
+      }, reject);
+    });
+    return restoredUser.then(async restored => {
+      const user = restored ?? (await auth.signInAnonymously()).user;
+      await init(user.uid);
+    });
   })
   .catch(error => {
     console.error('Initialization failed:', error);
