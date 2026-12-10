@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>中聯毒油 下架查詢 — Browser Toolkit</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap');
+
+      :root {
+        --background: #f5f4ed;
+        --surface: #fcfbf7;
+        --border: #e4e2da;
+        --text-primary: #383631;
+        --text-secondary: #7a7874;
+        --primary: #607d8b;
+        --primary-hover: #546e7a;
+        --danger: #b3554d;
+        --danger-bg: #f7eceb;
+        --warn: #b8860b;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family:
+          'Inter',
+          'Noto Sans TC',
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        background: var(--background);
+        color: var(--text-primary);
+        min-height: 100vh;
+        padding: 1.5rem 1rem;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .container {
+        width: 100%;
+        max-width: 720px;
+        margin: 0 auto;
+      }
+
+      .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--text-secondary);
+        text-decoration: none;
+        font-size: 0.85rem;
+        margin-bottom: 1.25rem;
+        transition: color 0.15s;
+      }
+      .back-link:hover {
+        color: var(--primary);
+      }
+
+      h1 {
+        font-size: 1.25rem;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .subtitle {
+        color: var(--text-secondary);
+        font-size: 0.85rem;
+        margin-bottom: 16px;
+        line-height: 1.5;
+      }
+      .subtitle a {
+        color: var(--primary);
+        text-decoration: none;
+      }
+      .subtitle a:hover {
+        text-decoration: underline;
+      }
+
+      .search-wrap {
+        position: relative;
+        margin-bottom: 12px;
+      }
+      #search {
+        width: 100%;
+        font-size: 1rem;
+        font-family: inherit;
+        padding: 12px 14px 12px 38px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        color: var(--text-primary);
+        outline: none;
+        transition: border-color 0.15s;
+      }
+      #search:focus {
+        border-color: var(--primary);
+      }
+      #search::placeholder {
+        color: #b0aea7;
+      }
+      .search-icon {
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--text-secondary);
+        font-size: 0.95rem;
+        pointer-events: none;
+      }
+
+      .scan-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .scan-btn {
+        font-family: inherit;
+        font-size: 0.85rem;
+        font-weight: 600;
+        padding: 9px 12px;
+        background: var(--primary);
+        color: #fff;
+        border: 1px solid var(--primary);
+        border-radius: 8px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .scan-btn:hover {
+        background: var(--primary-hover);
+        border-color: var(--primary-hover);
+      }
+      .scan-btn.scanning {
+        background: var(--danger);
+        border-color: var(--danger);
+      }
+      .scan-row .sep {
+        color: var(--text-secondary);
+        font-size: 0.8rem;
+      }
+      #barcode {
+        flex: 1;
+        min-width: 0;
+        font-family: 'Inter', ui-monospace, monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 0.9rem;
+        padding: 9px 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--text-primary);
+        outline: none;
+      }
+      #barcode:focus {
+        border-color: var(--primary);
+      }
+      .barcode-go {
+        font-family: inherit;
+        font-size: 0.85rem;
+        padding: 9px 12px;
+        background: var(--surface);
+        color: var(--primary);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .barcode-go:hover {
+        border-color: var(--primary);
+      }
+      .scanner {
+        position: relative;
+        margin-bottom: 14px;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        background: #000;
+      }
+      .scanner.hidden {
+        display: none;
+      }
+      #scan-video {
+        display: block;
+        width: 100%;
+        max-height: 320px;
+        object-fit: cover;
+      }
+      .scanner-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 12px;
+        background: rgba(0, 0, 0, 0.6);
+        color: #fff;
+        font-size: 0.8rem;
+      }
+      #scan-stop {
+        font-family: inherit;
+        font-size: 0.8rem;
+        padding: 4px 10px;
+        background: rgba(255, 255, 255, 0.15);
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .scan-result-head {
+        font-size: 0.82rem;
+        color: var(--text-secondary);
+        margin-bottom: 8px;
+        line-height: 1.5;
+      }
+      .scan-result-head b {
+        color: var(--text-primary);
+      }
+      .scan-result-head .code {
+        font-family: 'Inter', ui-monospace, monospace;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+        margin-bottom: 14px;
+      }
+      .stats b {
+        color: var(--text-primary);
+        font-weight: 600;
+      }
+      .stats .dot {
+        color: var(--border);
+      }
+
+      .state {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px 16px;
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+        line-height: 1.6;
+        text-align: center;
+      }
+      .state strong {
+        color: var(--text-primary);
+      }
+      .state a {
+        color: var(--primary);
+      }
+
+      #results {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .product {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--danger);
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      .product .name {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-bottom: 3px;
+      }
+      .product .meta {
+        font-size: 0.78rem;
+        color: var(--text-secondary);
+        line-height: 1.5;
+      }
+      .product .vendor {
+        color: var(--text-primary);
+      }
+      .product .expiry {
+        font-variant-numeric: tabular-nums;
+      }
+      .badge {
+        display: inline-block;
+        font-size: 0.68rem;
+        font-weight: 600;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: var(--danger-bg);
+        color: var(--danger);
+        margin-left: 4px;
+        vertical-align: 1px;
+      }
+      .tier {
+        display: inline-block;
+        font-size: 0.64rem;
+        font-weight: 600;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: #eef0ed;
+        color: var(--text-secondary);
+        margin-left: 4px;
+        vertical-align: 1px;
+      }
+      .batch {
+        display: inline-block;
+        font-family: 'Inter', ui-monospace, monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 0.78rem;
+        color: var(--danger);
+        font-weight: 600;
+      }
+      .batch-label {
+        color: var(--text-secondary);
+        font-weight: 400;
+      }
+
+      .truncate-hint {
+        text-align: center;
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+        padding: 10px 0 4px;
+      }
+
+      .disclaimer {
+        margin-top: 22px;
+        font-size: 0.74rem;
+        color: var(--text-secondary);
+        line-height: 1.6;
+        border-top: 1px solid var(--border);
+        padding-top: 12px;
+      }
+      .disclaimer a {
+        color: var(--primary);
+        text-decoration: none;
+      }
+      .disclaimer a:hover {
+        text-decoration: underline;
+      }
+
+      .loading {
+        color: var(--text-secondary);
+        padding: 24px 0;
+        text-align: center;
+      }
+      .error {
+        color: var(--danger);
+      }
+      .state.error {
+        color: var(--danger);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <a href="../" class="back-link">← Browser Toolkit</a>
+
+      <h1>中聯毒油 下架查詢</h1>
+      <p class="subtitle">
+        食藥署「中聯油脂案」預防性下架清單,每日自動更新。
+        <a
+          id="source-link"
+          href="https://www.fda.gov.tw/tc/site.aspx?sid=13707"
+          target="_blank"
+          rel="noopener"
+          >官方專區 →</a
+        >
+      </p>
+
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input
+          id="search"
+          type="search"
+          autocomplete="off"
+          autocapitalize="none"
+          placeholder="輸入品牌或品名,如 路易莎、味王、牛肉麵"
+        />
+      </div>
+
+      <div class="scan-row">
+        <button id="scan-btn" class="scan-btn" type="button">
+          📷 掃描條碼
+        </button>
+        <span class="sep">或</span>
+        <input
+          id="barcode"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="輸入商品條碼 (EAN-13)"
+        />
+        <button id="barcode-go" class="barcode-go" type="button">查詢</button>
+      </div>
+
+      <div id="scanner" class="scanner hidden">
+        <video id="scan-video" playsinline muted></video>
+        <div class="scanner-bar">
+          <span id="scan-status">對準商品條碼…</span>
+          <button id="scan-stop" type="button">取消</button>
+        </div>
+      </div>
+
+      <div class="stats" id="stats"></div>
+
+      <div id="body" class="loading">載入下架清單中…</div>
+
+      <div class="disclaimer">
+        本工具非官方,資料每日自動抓取自食藥署中聯油脂案專區:第一層原料油(含批號)與第二層加工品。
+        官方清單不含商品條碼,且無任何公開來源提供這些品牌條碼,故條碼資料庫為人工建置、持續補充;
+        查不到時請改用名稱搜尋。最終請以<a
+          id="disclaimer-link"
+          href="https://www.fda.gov.tw/tc/site.aspx?sid=13707"
+          target="_blank"
+          rel="noopener"
+          >官方下架清冊</a
+        >為準。
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+        var SEARCH = document.getElementById('search');
+        var STATS = document.getElementById('stats');
+        var BODY = document.getElementById('body');
+        var RENDER_CAP = 120;
+
+        // Cache-bust the data fetch per-deploy using the hash build.sh injects.
+        var bust =
+          (window.DEPLOYMENT_INFO && window.DEPLOYMENT_INFO.hash) || '';
+        var dataUrl = 'data/recalls.json' + (bust ? '?v=' + bust : '');
+
+        var products = [];
+        var extractedAt = '';
+        var rawOilCount = 0,
+          processedCount = 0,
+          vendorCount = 0;
+
+        function fmtDate(iso) {
+          if (!iso) return '';
+          // ISO like 2026-07-08T16:50:32+00:00 -> 2026-07-08 16:50 UTC
+          return iso.replace('T', ' ').replace(/\+00:00$/, ' UTC');
+        }
+
+        function escapeHtml(s) {
+          return s.replace(/[&<>"']/g, function (c) {
+            return {
+              '&': '&amp;',
+              '<': '&lt;',
+              '>': '&gt;',
+              '"': '&quot;',
+              "'": '&#39;',
+            }[c];
+          });
+        }
+
+        function renderStats() {
+          STATS.innerHTML =
+            '<span><b>' +
+            products.length +
+            '</b> 項中標</span>' +
+            '<span class="dot">·</span>' +
+            '<span>原料油 <b>' +
+            rawOilCount +
+            '</b></span>' +
+            '<span class="dot">·</span>' +
+            '<span>加工品 <b>' +
+            processedCount +
+            '</b></span>' +
+            '<span class="dot">·</span>' +
+            '<span><b>' +
+            vendorCount +
+            '</b> 家業者</span>' +
+            (extractedAt
+              ? '<span class="dot">·</span><span>更新於 <b>' +
+                escapeHtml(fmtDate(extractedAt)) +
+                '</b></span>'
+              : '');
+        }
+
+        function renderEmpty() {
+          BODY.innerHTML =
+            '<div class="state">輸入品牌或品名查詢是否在中標清單內。<br>' +
+            '目前清單共 <strong>' +
+            products.length +
+            '</strong> 項產品。</div>';
+        }
+
+        function renderNoMatch(q) {
+          BODY.innerHTML =
+            '<div class="state">查無中標紀錄:<strong>「' +
+            escapeHtml(q) +
+            '」</strong> 不在下架清單中。<br>' +
+            '本清單僅涵蓋食藥署公告之中聯油脂案品項,仍請核對<a href="https://www.fda.gov.tw/tc/site.aspx?sid=13707" target="_blank" rel="noopener">官方專區</a>確認。</div>';
+        }
+
+        function matchesHtml(matches) {
+          var html = '<div id="results">';
+          var shown = matches.slice(0, RENDER_CAP);
+          for (var i = 0; i < shown.length; i++) {
+            var p = shown[i];
+            var tier =
+              p.tier === 'raw_oil'
+                ? '<span class="tier">原料油</span>'
+                : '<span class="tier">加工品</span>';
+            var expired = p.expired
+              ? '<span class="badge">已逾效期</span>'
+              : '';
+            html +=
+              '<div class="product">' +
+              '<div class="name">' +
+              escapeHtml(p.name) +
+              tier +
+              expired +
+              '</div>' +
+              '<div class="meta">' +
+              '<span class="vendor">' +
+              escapeHtml(p.county) +
+              ' · ' +
+              escapeHtml(p.vendor) +
+              '</span>' +
+              '</div>' +
+              '<div class="meta">' +
+              (p.batch
+                ? '<span class="batch"><span class="batch-label">批號 </span>' +
+                  escapeHtml(p.batch) +
+                  '</span>'
+                : '') +
+              (p.expiry
+                ? '<span class="expiry">' +
+                  (p.batch ? ' · 效期 ' : '效期 ') +
+                  escapeHtml(p.expiry) +
+                  '</span>'
+                : '') +
+              '</div>' +
+              '</div>';
+          }
+          html += '</div>';
+          if (matches.length > RENDER_CAP) {
+            html +=
+              '<div class="truncate-hint">尚有 ' +
+              (matches.length - RENDER_CAP) +
+              ' 項符合,請縮小搜尋範圍。</div>';
+          }
+          return html;
+        }
+
+        function renderMatches(matches, q) {
+          BODY.innerHTML = matchesHtml(matches);
+        }
+
+        function filter(q) {
+          q = q.trim().toLowerCase();
+          if (!q) {
+            renderEmpty();
+            return;
+          }
+          var matches = [];
+          for (var i = 0; i < products.length; i++) {
+            var p = products[i];
+            var hay = (p.name + ' ' + p.vendor + ' ' + p.county).toLowerCase();
+            if (hay.indexOf(q) !== -1) matches.push(p);
+          }
+          if (matches.length === 0) renderNoMatch(q);
+          else renderMatches(matches, q);
+        }
+
+        function onSearch() {
+          var q = SEARCH.value;
+          if (!q.trim()) {
+            renderEmpty();
+            return;
+          }
+          filter(q);
+        }
+
+        SEARCH.addEventListener('input', onSearch);
+
+        // --- barcode scan -> local GTIN map -> recall list match ---
+        // The official recall PDFs carry no barcodes, and no open/authority
+        // source exposes consumer EANs for these Taiwan brands (GS1 Taiwan is
+        // login-gated; 政府開放資料 has no GTIN dataset; OFP/upcitemdb don't
+        // carry these brands). So barcode->product is resolved from a small
+        // hand-curated map (data/gtin_map.json), validated by check digit and
+        // by vendor presence in the recall list. An unknown barcode is shown
+        // back to the user so it can be reported/added later.
+        var SCAN_BTN = document.getElementById('scan-btn');
+        var SCAN_STOP = document.getElementById('scan-stop');
+        var SCANNER = document.getElementById('scanner');
+        var SCAN_VIDEO = document.getElementById('scan-video');
+        var SCAN_STATUS = document.getElementById('scan-status');
+        var BARCODE_INPUT = document.getElementById('barcode');
+        var BARCODE_GO = document.getElementById('barcode-go');
+        var dataReady = false;
+        var scanning = false;
+        var scanStream = null;
+        var scanRaf = 0;
+        var barcodeDetector = null;
+        var zxingReader = null;
+        var zxingControls = null;
+        var scanHintTimer = 0;
+        var gtinMap = {};
+        var gtinCount = 0;
+
+        // Normalize to a canonical key: UPC-A(12)->EAN-13 with a leading 0,
+        // GTIN-14 -> EAN-13 (drop first digit), EAN-13/8 kept as-is. Used for
+        // both map keys and lookup so a 12/13/14-digit scan all hit one entry.
+        function canonicalGtin(code) {
+          code = String(code).replace(/\D/g, '');
+          if (code.length === 14) return code.slice(1);
+          if (code.length === 12) return '0' + code;
+          return code;
+        }
+
+        // GTIN/EAN check digit (EAN-8, EAN-13, UPC-A via 14-digit padding).
+        function gtinCheckDigit(code) {
+          code = String(code).replace(/\D/g, '');
+          if (code.length === 8) {
+            var s = code.split('').map(Number);
+            var sum = 0;
+            for (var i = 0; i < 7; i++) sum += s[i] * (i % 2 === 0 ? 3 : 1);
+            return (10 - (sum % 10)) % 10 === s[7];
+          }
+          if (code.length !== 12 && code.length !== 13 && code.length !== 14) {
+            return false;
+          }
+          var d = code.padStart(14, '0').split('').map(Number);
+          var sum = 0;
+          for (var i = 0; i < 13; i++) sum += d[i] * (i % 2 === 0 ? 3 : 1);
+          return (10 - (sum % 10)) % 10 === d[13];
+        }
+
+        // Recall-list products whose vendor string contains `vendor` (the
+        // recall vendors are long legal names like "泰山公司北配倉(調撥用)",
+        // so a substring test on the short brand catches them).
+        function vendorProducts(vendor) {
+          var out = [];
+          for (var i = 0; i < products.length; i++) {
+            var p = products[i];
+            if (p.vendor && p.vendor.indexOf(vendor) !== -1) out.push(p);
+          }
+          return out;
+        }
+
+        function renderScanNotInMap(code) {
+          BODY.innerHTML =
+            '<div class="state">此條碼 <strong class="code">' +
+            escapeHtml(code) +
+            '</strong> 不在本工具條碼資料庫中(目前收錄 <b>' +
+            gtinCount +
+            '</b> 項,持續補充中)。<br>' +
+            '官方下架清單不含條碼,請改用上方名稱搜尋確認。<br>' +
+            '<span class="meta">若你知道此條碼對應的品牌/品名,可回報以利擴充資料庫。</span></div>';
+        }
+
+        function renderScanEntry(code, entry, vProducts, matched) {
+          var head =
+            '<div class="scan-result-head">條碼查詢結果:<b>' +
+            escapeHtml(entry.vendor) +
+            (entry.name ? ' ' + escapeHtml(entry.name) : '') +
+            '</b> · <span class="code">' +
+            escapeHtml(code) +
+            '</span></div>';
+          if (matched.length > 0) {
+            BODY.innerHTML =
+              head +
+              '<div class="state error">此品項 <strong>在中聯油脂案下架清單中</strong>:</div>' +
+              matchesHtml(matched);
+            return;
+          }
+          if (vProducts.length > 0) {
+            BODY.innerHTML =
+              head +
+              '<div class="state">此為 <strong>' +
+              escapeHtml(entry.vendor) +
+              '</strong> 產品,該業者有 <b>' +
+              vProducts.length +
+              '</b> 項下架品,但條碼資料庫無此品項品名,無法確認是否為同一品項。<br>' +
+              '請核對你的商品品名是否出現在下方清單:</div>' +
+              matchesHtml(vProducts);
+            return;
+          }
+          BODY.innerHTML =
+            head +
+            '<div class="state">此條碼屬 <strong>' +
+            escapeHtml(entry.vendor) +
+            '</strong>,未在中聯油脂案下架清單的業者中。</div>';
+        }
+
+        function renderScanError(msg) {
+          BODY.innerHTML = '<div class="state error">' + msg + '</div>';
+        }
+
+        function lookupBarcode(code) {
+          code = String(code || '').replace(/\D/g, '');
+          if (!code) {
+            renderScanError('請輸入或掃描條碼。');
+            return;
+          }
+          if (!gtinCheckDigit(code)) {
+            renderScanError(
+              '條碼格式錯誤(檢查碼不符):<span class="code">' +
+                escapeHtml(code) +
+                '</span>'
+            );
+            return;
+          }
+          if (!dataReady) {
+            renderScanError('下架清單載入中,請稍候再試。');
+            return;
+          }
+          var key = canonicalGtin(code);
+          var entry = gtinMap[key];
+          if (!entry) {
+            renderScanNotInMap(key);
+            return;
+          }
+          var vProducts = vendorProducts(entry.vendor);
+          var matched = [];
+          if (entry.name) {
+            var en = entry.name.toLowerCase();
+            for (var i = 0; i < vProducts.length; i++) {
+              var p = vProducts[i];
+              var pn = (p.name || '').toLowerCase();
+              if (pn.indexOf(en) !== -1 || en.indexOf(pn) !== -1)
+                matched.push(p);
+            }
+          }
+          renderScanEntry(key, entry, vProducts, matched);
+        }
+
+        function stopScan() {
+          scanning = false;
+          if (scanRaf) cancelAnimationFrame(scanRaf);
+          scanRaf = 0;
+          if (scanHintTimer) {
+            clearTimeout(scanHintTimer);
+            scanHintTimer = 0;
+          }
+          if (zxingControls) {
+            try {
+              zxingControls.stop();
+            } catch (e) {}
+            zxingControls = null;
+          }
+          if (zxingReader) {
+            try {
+              zxingReader.stopStreams();
+            } catch (e) {}
+            zxingReader = null;
+          }
+          if (scanStream) {
+            scanStream.getTracks().forEach(function (t) {
+              t.stop();
+            });
+            scanStream = null;
+          }
+          SCAN_VIDEO.srcObject = null;
+          SCANNER.classList.add('hidden');
+          SCAN_BTN.classList.remove('scanning');
+          SCAN_BTN.textContent = '📷 掃描條碼';
+          SCAN_STATUS.textContent = '對準商品條碼…';
+        }
+
+        function detectNative() {
+          if (!scanning) return;
+          barcodeDetector
+            .detect(SCAN_VIDEO)
+            .then(function (codes) {
+              if (codes && codes.length) {
+                stopScan();
+                lookupBarcode(codes[0].rawValue);
+              } else if (scanning) {
+                scanRaf = requestAnimationFrame(detectNative);
+              }
+            })
+            .catch(function () {
+              if (scanning) scanRaf = requestAnimationFrame(detectNative);
+            });
+        }
+
+        function startZxing() {
+          SCAN_STATUS.textContent = '載入掃描元件中…';
+          import('https://esm.sh/@zxing/browser@0.1.5?bundle')
+            .then(function (mod) {
+              if (!scanning) return;
+              var Z =
+                mod.BrowserMultiFormatReader ||
+                (mod.default && mod.default.BrowserMultiFormatReader) ||
+                mod.default;
+              zxingReader = new Z();
+              SCAN_STATUS.textContent = '掃描中…請對準商品條碼';
+              zxingReader
+                .decodeFromVideoDevice(
+                  undefined,
+                  SCAN_VIDEO,
+                  function (result) {
+                    if (!scanning) return;
+                    if (result) {
+                      stopScan();
+                      lookupBarcode(result.getText());
+                    }
+                  }
+                )
+                .then(function (controls) {
+                  zxingControls = controls;
+                })
+                .catch(function () {});
+            })
+            .catch(function (err) {
+              stopScan();
+              renderScanError(
+                '無法載入掃描程式庫,請改用輸入條碼或名稱搜尋。<br>' +
+                  escapeHtml(String(err))
+              );
+            });
+        }
+
+        function startScan() {
+          if (scanning) {
+            stopScan();
+            return;
+          }
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            renderScanError('此裝置不支援相機掃描,請改用輸入條碼或名稱搜尋。');
+            return;
+          }
+          // Request a high-res rear camera. Default getUserMedia streams are
+          // often 640x480, which is too low for reliable 1D barcode decode.
+          // facingMode uses `ideal` so a desktop without a rear camera still
+          // gets its webcam instead of rejecting.
+          navigator.mediaDevices
+            .getUserMedia({
+              video: {
+                facingMode: { ideal: 'environment' },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+              },
+            })
+            .then(function (stream) {
+              scanStream = stream;
+              SCANNER.classList.remove('hidden');
+              SCAN_BTN.classList.add('scanning');
+              SCAN_BTN.textContent = '停止掃描';
+              SCAN_VIDEO.srcObject = stream;
+              scanning = true;
+              SCAN_STATUS.textContent = '掃描中…請對準商品條碼';
+              scanHintTimer = setTimeout(function () {
+                if (scanning) {
+                  SCAN_STATUS.textContent =
+                    '遲遲讀不到?請靠近並對齊條碼,或改用輸入條碼';
+                }
+              }, 12000);
+              // Surface play() failures instead of swallowing them: a paused
+              // video produces no frames, so decoding would silently never
+              // happen (the "camera is on but nothing reads" symptom).
+              return SCAN_VIDEO.play().catch(function (err) {
+                throw new Error('相機預覽無法啟動:' + err);
+              });
+            })
+            .then(function () {
+              if (!scanning) return;
+              if ('BarcodeDetector' in window) {
+                try {
+                  barcodeDetector = new window.BarcodeDetector({
+                    formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'],
+                  });
+                } catch (e) {
+                  barcodeDetector = new window.BarcodeDetector();
+                }
+                scanRaf = requestAnimationFrame(detectNative);
+              } else {
+                startZxing();
+              }
+            })
+            .catch(function (err) {
+              stopScan();
+              renderScanError(
+                escapeHtml(String(err)) + '<br>請改用輸入條碼或名稱搜尋。'
+              );
+            });
+        }
+
+        SCAN_BTN.addEventListener('click', startScan);
+        SCAN_STOP.addEventListener('click', stopScan);
+        BARCODE_GO.addEventListener('click', function () {
+          lookupBarcode(BARCODE_INPUT.value);
+        });
+        BARCODE_INPUT.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') lookupBarcode(BARCODE_INPUT.value);
+        });
+
+        fetch(dataUrl)
+          .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          })
+          .then(function (data) {
+            products = data.products || [];
+            extractedAt = data.extracted_at || '';
+            rawOilCount = data.raw_oil_count || 0;
+            processedCount = data.processed_count || 0;
+            vendorCount = data.vendor_count || 0;
+            dataReady = true;
+            renderStats();
+            renderEmpty();
+          })
+          .catch(function (err) {
+            BODY.innerHTML =
+              '<div class="state error">無法載入下架清單: ' +
+              escapeHtml(String(err)) +
+              '<br>請稍後再試,或前往<a href="https://www.fda.gov.tw/tc/site.aspx?sid=13707" target="_blank" rel="noopener">官方專區</a>查詢。</div>';
+          });
+
+        // Load the hand-curated GTIN map. A missing/empty file is fine — the
+        // scanner still validates check digits and shows unknown barcodes back
+        // to the user; it just won't resolve any to a vendor until entries are
+        // added.
+        var mapUrl = 'data/gtin_map.json' + (bust ? '?v=' + bust : '');
+        fetch(mapUrl)
+          .then(function (r) {
+            if (!r.ok) return { entries: [] };
+            return r.json();
+          })
+          .then(function (map) {
+            var entries = (map && map.entries) || [];
+            gtinCount = entries.length;
+            for (var i = 0; i < entries.length; i++) {
+              var e = entries[i];
+              var key = canonicalGtin(e.gtin);
+              if (key && e.vendor)
+                gtinMap[key] = { vendor: e.vendor, name: e.name || '' };
+            }
+          })
+          .catch(function () {
+            // non-fatal: scanner works without the map
+          });
+      })();
+    </script>
+  </body>
+</html>
