@@ -15,6 +15,8 @@ export default [
       'tools/video-subtitler/ffmpeg-utils.js',
       'tools/video-subtitler/i18n.js',
       'tools/video-subtitler/subtitle-editor.js',
+      'tools/audio-converter/app.js',
+      'tools/audio-converter/converter.js',
     ],
     languageOptions: {
       ecmaVersion: 2024,
@@ -32,6 +34,7 @@ export default [
         DataView: 'readonly',
         Float32Array: 'readonly',
         Uint8Array: 'readonly',
+        OfflineAudioContext: 'readonly',
         alert: 'readonly',
         FFmpegWASM: 'readonly',
         FFmpegUtil: 'readonly',
@@ -131,6 +134,24 @@ export default [
     },
   },
 
+  // Classic worker loading vendored lamejs via importScripts
+  {
+    files: ['tools/audio-converter/mp3-worker.js'],
+    languageOptions: {
+      ecmaVersion: 2024,
+      sourceType: 'script',
+      globals: {
+        self: 'readonly',
+        importScripts: 'readonly',
+        lamejs: 'readonly',
+      },
+    },
+    rules: {
+      'no-unused-vars': 'warn',
+      'no-var': 'error',
+    },
+  },
+
   // Node.js config files
   {
     files: [
@@ -167,6 +188,9 @@ export default [
       'tools/video-subtitler/subtitle-editor.js',
       'tools/video-subtitler/whisper-worker.js',
       'tools/video-subtitler/coi-serviceworker.js',
+      'tools/audio-converter/app.js',
+      'tools/audio-converter/converter.js',
+      'tools/audio-converter/mp3-worker.js',
     ],
     languageOptions: {
       ecmaVersion: 2024,
@@ -245,6 +269,7 @@ export default [
       '**/*.min.js',
       'tools/video-subtitler/coi-serviceworker.js',
       'tools/video-subtitler/vendor/**',
+      'tools/audio-converter/vendor/**',
       '**/*.html',
       'remove-secrets-from-history.sh',
       'eslint.config.mjs',
