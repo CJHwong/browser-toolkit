@@ -5,7 +5,7 @@ A real-time collaborative planning poker tool for agile teams.
 ## Features
 
 - Real-time session sharing with multiple participants
-- Planning poker cards (0, 1, 2, 3, 5, 8, 13, 21, ?, ☕)
+- Planning poker cards (0.5, 1, 2, 3, 5, 8, 13, 21, ?, ☕)
 - Vote reveal and suggestion system
 - QR code sharing for easy mobile access
 - Bookmarklet for quick access from any webpage
@@ -32,18 +32,20 @@ The project includes Firebase security rules in `database.rules.json`. To deploy
 
 ### Rules Overview
 
-- **Authentication**: All operations require authentication
-- **Session Structure**: Validates required fields (users, isRevealed, creatorId)
-- **User Data**: Validates name length, vote values, and boolean flags
-- **Vote Validation**: Only allows valid poker card values
-- **Data Integrity**: Prevents unexpected fields with `$other` validation
+- A room link invites participants. Each participant joins with a Firebase user ID.
+- Each participant can read only their own vote before the room reveals votes.
+- The creator can remove participants. A removed ID cannot rejoin the same room.
+- QR codes are generated in the browser.
+
+Deploy these rules with the updated page. Create new links for existing rooms.
+Earlier rooms use a different database path and cannot be opened with these rules.
 
 ## Usage
 
 1. Create a session with your name
 2. Share the session URL or QR code with team members
 3. Participants join and vote on story points
-4. Session creator reveals votes when ready
+4. A participant reveals votes when ready
 5. Use the suggestion feature for guidance on final estimates
 
 ## Bookmarklet
